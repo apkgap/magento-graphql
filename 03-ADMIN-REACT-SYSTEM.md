@@ -167,7 +167,7 @@ PHP `AdminApp` ViewModel จะตรวจสอบ Request ปัจจุบ�
 if ($request->isPost() && $request->getPost() === []
     && (int)$request->getHeader('Content-Length') > 0) {
     $this->messageManager->addErrorMessage(
-        __('ข้อมูลที่ส่ง过大เกิน limit ของเซิร์ฟเวอร์ - ลดขนาดรูปหรือลบรายการที่ไม่จำเป็น')
+        __('ข้อมูลที่ส่งเกิน limit ของเซิร์ฟเวอร์ - ลดขนาดรูปหรือลบรายการที่ไม่จำเป็น')
     );
     return $redirect->setPath('*/*/edit', [...]);
 }

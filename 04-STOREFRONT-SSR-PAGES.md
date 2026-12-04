@@ -61,3 +61,45 @@
 1. **XSS Prevention:** ทุกตัวแปรที่พิมพ์ลง `.phtml` ต้องครอบด้วย `$block->escapeHtml()`, `$block->escapeUrl()`, หรือ `$block->escapeHtmlAttr()` เสมอ (ยกเว้น HTML ราคาจาก Magento ที่ใช้ `/* @noEscape */`)
 2. **Cache Tags:** Block ทุกตัวที่ดึงข้อมูลจาก `bakery_page_content` หรือ `bakery_blog_post` ต้องคืนค่า `getIdentities()` ให้ตรงกับ Model เพื่อให้ระบบ Full Page Cache ทำงานถูกต้อง
 3. **No Inline JS/CSS:** เขียน Logic หน้าบ้านผ่าน `Alpine.js` (`x-data`, `x-show`, `@click`) หรือใน `_build/src/frontend/storefront.ts` เท่านั้น
+
+---
+
+## 4. Patch เฟส 4 (จาก Audit C3/H5/M2/M3)
+
+### 4.1 Cache identity ครบวงจร (ทบทวนกฎข้อ 3.2 เดิมให้ทำได้จริง)
+- `Magento_PageCache\Model\Layout\LayoutPlugin` เก็บ identity **จาก block ที่
+  implements `IdentityInterface` เท่านั้น** - Model อย่างเดียวไม่เข้า `X-Magento-Tags`
+- บล็อกที่ต้องติด identity: home (hero/highlights/categories/articles), about, contact,
+  blog list, blog view, specs_table, และทุก partial ที่อ่าน `bakery_*`
+- **Featured Products (home) + Related Equipment (blog view) ที่คิวรีตาม SKU:**
+  `getIdentities()` ของ block ต้องแนบ `catalog_product_{entity_id}` ของสินค้าทุกตัวที่แสดง
+  - ไม่งั้น: เปลี่ยนราคา/สต็อก/รูปสินค้า → หน้า Home/Blog ไม่ถูก invalidate (Varnish ban ลบได้
+    เฉพาะ entry ที่เคย tag ไว้ - สเปก CE ไม่มี `X-Magento-Cache-Identities` อย่าลอก docs Enterprise/Fastly มาใช้)
+
+### 4.2 SEO ที่สเปกเดิมยังขาด
+- **Canonical** ทุกหน้า custom: `/blog/{url_key}` form เดียว (no trailing slash, no query)
+  ตั้งผ่าน ViewModel/meta block
+- **Pagination `/blog?p=N`**: self-referencing canonical (Google เลิกใช้ rel prev/next ตั้งแต่ 2019)
+- **OG + Twitter cards** (`og:title/description/image/url`, `og:type=article`, `twitter:card`)
+  จำเป็นเพราะลูกค้าแชร์ผ่าน LINE/Facebook เป็นหลัก
+- **JSON-LD `Product`** ฝั่ง catalog: theme `Magento/blank` ไม่มีให้อยู่แล้ว
+  → เพิ่มใน `catalog_product_view.xml` ผ่าน ViewModel + render ด้วย `secureRenderer` (ตาม C2)
+- draft (`status=0`) → `X-Robots-Tag: noindex` หรือ 404 (ดู Patch เฟส 2 ข้อ 6.2)
+
+### 4.3 Alpine / Tailwind กับ DOM เดิมของ Magento
+- **Alpine ไม่ชน RequireJS/Knockout**: dist ของ Alpine เป็น IIFE ไม่ประกาศ AMD และ init DOM
+  ที่เพิ่มทีหลังเองด้วย MutationObserver (ตรวจจาก alpinejs 3.x dist จริง) - ไม่ต้องมี shim
+  แต่ห้ามวาง `x-data` ในโซนที่ Knockout re-render (mini-cart, layer) เพราะอาจ init ซ้ำ
+- **Tailwind policy**: utilities อยู่ใน `@layer` → แพ้ CSS unlayered ของ Magento เสมอ
+  - ใช้ utility **กับ markup ที่เราเขียนเองเท่านั้น** (หลัก Wrap & Enhance เดิมของสเปก - คงไว้)
+  - ถ้าต้อง override จริงใช้ `!` important suffix; อย่าแก้ stylesheet เดิมของ theme ume
+
+### 4.4 ฟีเจอร์ธุรกิจเครื่องจักรที่ควรเพิ่ม (backlog ตัดสินใจก่อนเฟสหน้า)
+1. **RFQ / ขอใบเสนอราคา**: ปุ่มที่หน้าสินค้า → pre-fill native contact form
+   (ซ่อน field สินค้าเป็น `form_key` + SKU + ชื่อสินค้า)
+2. **Spec sheet PDF**: เพิ่ม attribute `spec_sheet_pdf` (type File, `user_defined`)
+   + ลิงก์ดาวน์โหลดท้าย `specs_table.phtml`
+3. **Pre-order / สต็อกเครื่องใหญ่**: ใช้ native stock status (In Stock / Out of Stock / Backorder)
+   ของ `Magento_CatalogInventory` - ห้าม custom ทับ MSI/checkout
+4. **แจ้งเตือนเมื่อมี contact form**: ตั้ง `contact/email_recipient_name|email`
+   ใน Stores > Configuration > Contact (native อยู่แล้ว - ระบุใน deploy ให้เช็ค SMTP)
