@@ -245,12 +245,14 @@ $path = \Normalizer::normalize($decoded, \Normalizer::FORM_C);  // ต้อง�
 - `BlogItemProvider` filter `status = 1` ตามสเปกเดิม - คงไว้
 
 ### 6.3 Identity ครบสองชั้น (ดู Patch เฟส 4 ข้อ 4.1 ประกอบ)
-- Model คง `IdentityInterface` (ใช้กับ `clean_cache_by_tags` ผ่าน `Tag\Strategy\Factory`)
+- Model คง `IdentityInterface` (ใช้กับ `clean_cache_by_tags` ผ่าน
+  `Magento\Framework\App\Cache\Tag\Strategy\Factory`)
 - **ทุก Block ที่ render ข้อมูลสองตารางนี้ต้อง implement `Magento\Framework\DataObject\IdentityInterface` เองด้วย**
   เพราะ `Magento_PageCache` layout plugin scan ที่ block ไม่ใช่ model - ถ้า block ไม่มี identity,
   หน้าจะถูก cache ใต้ tag รวม `FPC` อย่างเดียว ล้างรายหน้าไม่ได้
 - ถ้าจะ expose ข้อมูลให้ระบบนอกผ่าน API: ใช้ **Magento native GraphQL** (area `graphql`) ด้วย
-  `etc/graphql/schema.graphqls` + resolver ที่ implement
+  `etc/schema.graphqls` (ตำแหน่งที่ core ใช้อ่านจริง — `etc/graphql/` ใช้เฉพาะ `di.xml` per-area)
+  + resolver ที่ implement
   `Magento\Framework\GraphQl\Query\Resolver\IdentityInterface` (คนละตัวกับ DataObject interface)
   - ห้ามใช้ REST/webapi และอย่าใช้ admin session กับ /graphql (core ปิด session/CSRF ใน area นี้;
     auth ทำผ่าน Bearer token จาก `POST /rest/V1/integration/admin/token` เท่านั้น)

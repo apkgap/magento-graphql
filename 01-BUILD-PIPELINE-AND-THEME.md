@@ -246,8 +246,11 @@ export default defineConfig({
 
 **หมายเหตุ:**
 - ชื่อไฟล์ output คง contract เดิม (ไม่ hash, สองโฟลเดอร์แยกกัน) → layout XML ทุกไฟล์ไม่ต้องแก้
-- CSS storefront ยังคง pattern `theme.css + utilities.css` (ไม่โหลด preflight) ตามข้อ 1.5 เดิม
+- CSS storefront ยังคง pattern `theme.css + utilities.css` (ไม่โหลด preflight) ตามส่วน `_build/src/frontend/storefront.css` เดิม
 - ระวัง `chunkFileNames` เดิมใช้ path `chunks/` - เมื่อ format เป็น iife จะไม่มี chunk แยก ตัวนี้ลบได้
 - ถ้าต้องการกันชื่อคลาสชนกับของ Magento (`.container/.hidden/.table/.flex` ชนจริงและ layer แพ้ unlayered)
-  ให้พิจารณา `prefix(bk)` ที่ `@import "tailwindcss/theme.css" layer(theme) prefix(bk);`
-  ทั้ง storefront (ทุก utility ใน `.phtml` ต้องเขียน `bk:` ตาม) - ต้องตัดสินใจก่อนเริ่มเฟส 4
+  ให้พิจารณาใส่ `prefix(bk)` บน `@import` ทั้งสองบรรทัดของ storefront
+  (`@import "tailwindcss/theme.css" layer(theme) prefix(bk);` และ
+  `@import "tailwindcss/utilities.css" layer(utilities) prefix(bk);` -
+  ตัวที่กำหนดชื่อคลาส utility คือ `prefix()` บน utilities.css; ติดแค่บรรทัดเดียวไม่ครบ)
+  ทุก utility ใน `.phtml` ต้องเขียน `bk:` ตาม - ต้องตัดสินใจก่อนเริ่มเฟส 4

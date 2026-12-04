@@ -147,7 +147,8 @@ PHP `AdminApp` ViewModel จะตรวจสอบ Request ปัจจุบ�
     <div id="bakery-admin-root"></div>
 </div>
 ```
-- `secureRenderer` ถูก inject เข้าทุก template ผ่าน `Magento/Csp/etc/di.xml` (ไม่ต้อง setup เอง)
+- `secureRenderer` ถูก inject เข้าทุก template ผ่าน `app/etc/di.xml` และ `Magento/Csp/etc/di.xml`
+  (เป็น `blockVariables` ของ `Magento\Framework\View\TemplateEngine\Php` - ไม่ต้อง setup เอง)
 - ปกติ admin เป็น report-only จึงพอรอด แต่เมื่อเปิด restrict (หรือบน Magento ที่ enforce หน้า admin
   `sales/order/create` อยู่แล้วเป็นต้นแบบ) inline ตรง ๆ จะตายทันที - ใช้ pattern นี้ให้จบตั้งแต่แรก
 - JSON ต้อง escape ให้ปลอดภัยใน script context: ใช้ `json_encode` + ตัด `/` และ `</script>`

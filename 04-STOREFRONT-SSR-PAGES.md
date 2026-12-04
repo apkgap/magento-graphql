@@ -64,7 +64,7 @@
 
 ---
 
-## 4. Patch เฟส 4 (จาก Audit C3/H5/M2/M3)
+## 4. Patch เฟส 4 (จาก Audit C3/H5/M2/M3/M7)
 
 ### 4.1 Cache identity ครบวงจร (ทบทวนกฎข้อ 3.2 เดิมให้ทำได้จริง)
 - `Magento_PageCache\Model\Layout\LayoutPlugin` เก็บ identity **จาก block ที่
@@ -92,7 +92,7 @@
   แต่ห้ามวาง `x-data` ในโซนที่ Knockout re-render (mini-cart, layer) เพราะอาจ init ซ้ำ
 - **Tailwind policy**: utilities อยู่ใน `@layer` → แพ้ CSS unlayered ของ Magento เสมอ
   - ใช้ utility **กับ markup ที่เราเขียนเองเท่านั้น** (หลัก Wrap & Enhance เดิมของสเปก - คงไว้)
-  - ถ้าต้อง override จริงใช้ `!` important suffix; อย่าแก้ stylesheet เดิมของ theme ume
+  - ถ้าต้อง override จริงใช้ `!` important suffix; อย่าแก้ stylesheet เดิมของ theme
 
 ### 4.4 ฟีเจอร์ธุรกิจเครื่องจักรที่ควรเพิ่ม (backlog ตัดสินใจก่อนเฟสหน้า)
 1. **RFQ / ขอใบเสนอราคา**: ปุ่มที่หน้าสินค้า → pre-fill native contact form

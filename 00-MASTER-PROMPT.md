@@ -39,7 +39,8 @@ magento-root/
 ├── _build/                                    # [Node.js ที่เดียว] Vite + TS + React + Zustand + Tailwind
 │   ├── package.json
 │   ├── tsconfig.json
-│   ├── vite.config.ts
+│   ├── vite.admin.config.ts               # (v4.1) entry เดี่ยวฝั่ง admin — ทดแทน vite.config.ts
+│   ├── vite.frontend.config.ts            # (v4.1) entry เดี่ยวฝั่ง storefront — ทดแทน vite.config.ts
 │   └── src/
 │       ├── admin/                             # โค้ด React + TS เฉพาะหลังบ้าน Magento
 │       │   ├── main.tsx
@@ -170,6 +171,7 @@ magento-root/
    และ grid ที่ดึงสินค้าจาก SKU ต้องแนบ identity `catalog_product_{id}` ทุกตัวที่แสดง
 4. **GraphQL policy ของโปรเจกต์:** ใช้ Magento native GraphQL (area `graphql`) เฉพาะ read ฝั่ง storefront
    ห้ามพึ่ง admin session กับ `/graphql` (ถูก disable ไว้ในตัว core); ถ้าต้องมี API เขียน/อ่านจากภายนอก
-   ให้ทำ custom schema ใน `etc/graphql/` + Bearer admin token เท่านั้น (ไม่ใช้ REST/webapi)
+   ให้ทำ custom schema ที่ `etc/schema.graphqls` (wiring ใน `etc/graphql/di.xml`) + Bearer admin token เท่านั้น
+   (ไม่สร้าง REST/webapi endpoint เอง — ใช้แค่ endpoint ดึง token `POST /rest/V1/integration/admin/token` ของ core)
 5. **SEO URL ภาษาไทย:** Custom Router ต้อง `rawurldecode()` + NFC-normalize ก่อนเทียบ url_key
 6. ห้ามใช้ utility ของ Tailwind override element ที่ Magento ควบคุม (layered CSS แพ้ unlayered เสมอ)

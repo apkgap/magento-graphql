@@ -86,9 +86,9 @@ php bin/magento module:enable Bakery_Storefront
 php bin/magento setup:upgrade
 php bin/magento setup:di:compile
 
-# 3) Static content (จำเป็นบน production: view/<area>/web/** ถูก copy
-#    เข้า pub/static/<area>/<theme>/<locale>/... โดยไม่มี whitelist นามสกุล
-#    - ตรวจจาก app/code/Magento/Deploy/Source/Modules.php จริง)
+# 3) Static content (จำเป็นบน production: view/<area>/web/** ถูก copy เข้า pub/static/
+#    - ไฟล์โมดูล: pub/static/<area>/<locale>/<Vendor_Module>/..., ไฟล์ธีม: <area>/<theme>/<locale>/...
+#    - ไม่มี whitelist นามสกุล - ตรวจจาก app/code/Magento/Deploy/Source/Modules.php จริง)
 php bin/magento deploy:mode:set production
 php bin/magento setup:static-content:deploy -f th_TH en_US
 php bin/magento cache:flush
@@ -129,5 +129,5 @@ php bin/magento cache:flush
 - [ ] POST payload เกิน limit → มี error message ชัด + state ไม่หาย (sessionStorage restore ทำงาน)
 - [ ] draft: เข้า URL ตรง = 404, ไม่โผล่ใน sitemap, noindex
 - [ ] sitemap มี cron (`sitemap:generate`; default `sitemap/generate/enabled=0`) หรือ generate manual ตามรอบ
-- [ ] Varnish 6/7 (ถ้าใช้ - CE รองรับแค่ 6,7): ตรวจ PURGE หลัง save ด้วย `X-Magento-Tags-Pattern` จริง
+- [ ] Varnish (ถ้าใช้ - core มี VCL ให้ 4-7 แต่ path `varnish4`/`varnish5` ถูกทำเครื่องหมาย @deprecated (EOL) ใน code แล้ว → ใช้ 6/7 เท่านั้น): ตรวจ PURGE หลัง save ด้วย `X-Magento-Tags-Pattern` จริง
 - [ ] ระบบนอกเรียก GraphQL: ผ่าน Bearer token (integration admin) เท่านั้น - ทดสอบว่า 401 เมื่อไม่มี token
