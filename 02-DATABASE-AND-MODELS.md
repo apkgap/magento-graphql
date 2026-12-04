@@ -221,3 +221,36 @@ class BlogItemProvider implements ItemProviderInterface
 
 ### `etc/adminhtml/system.xml` และ `etc/config.xml` (ตั้งค่า Sitemap Priority/Frequency ในหลังบ้าน)
 เพิ่ม Section ตั้งค่าใน `Stores > Configuration > Catalog > XML Sitemap` สำหรับกลุ่ม **Bakery Pages & Blog Options** เพื่อให้แอดมินปรับค่า `Frequency` และ `Priority` ของหน้า Custom และบทความในหน้าตั้งค่า Sitemap เดิมของ Magento ได้ทันที
+
+---
+
+## 6. Patch เฟส 2 (จาก Audit C4/M7/H4)
+
+### 6.1 `Controller/Router.php` - รองรับ URL ภาษาไทย
+`getPathInfo()` ของ Magento 2.4 คืนค่าที่ยัง **percent-encoded** (ยืนยันจาก
+`lib/internal/Magento/Framework/App/Request/Http.php` + `PathInfo.php`; ตัวเดียวใน core
+ที่ decode คือ `UrlRewrite` `DbStorage`) ดังนั้น:
+```php
+$path = trim((string)$request->getPathInfo(), '/');   // e.g. blog/%E0%B8%AA%E0%B8%A7...
+$decoded = rawurldecode($path);   // ใช้ rawurldecode เท่านั้น ('+' ต้องไม่กลายเป็น space ใน path)
+$path = \Normalizer::normalize($decoded, \Normalizer::FORM_C);  // ต้องมี ext-intl
+// เทียบกับ url_key ที่ normalize แบบเดียวกันก่อนเก็บลง DB
+```
+- ทุก URL ที่ emit ออก template: `implode('/', array_map('rawurlencode', explode('/', $urlKey)))`
+- ตรวจ `str_starts_with` ก่อน decode กันชน path อื่น และต้องไม่กลืน `/blog` หน้า list
+- ถ้า url_key ไม่ match ใน DB: fall-through ให้ router ถัดไป (อย่าคืน 404 เอง นอกจาก prefix เป็น `blog/` แน่)
+
+### 6.2 Draft ต้อง 404
+- Router/`Blog/View` controller: ถ้า `status != 1` ให้ `forward` 404 (อย่า render draft ให้ Google เก็บ)
+- `BlogItemProvider` filter `status = 1` ตามสเปกเดิม - คงไว้
+
+### 6.3 Identity ครบสองชั้น (ดู Patch เฟส 4 ข้อ 4.1 ประกอบ)
+- Model คง `IdentityInterface` (ใช้กับ `clean_cache_by_tags` ผ่าน `Tag\Strategy\Factory`)
+- **ทุก Block ที่ render ข้อมูลสองตารางนี้ต้อง implement `Magento\Framework\DataObject\IdentityInterface` เองด้วย**
+  เพราะ `Magento_PageCache` layout plugin scan ที่ block ไม่ใช่ model - ถ้า block ไม่มี identity,
+  หน้าจะถูก cache ใต้ tag รวม `FPC` อย่างเดียว ล้างรายหน้าไม่ได้
+- ถ้าจะ expose ข้อมูลให้ระบบนอกผ่าน API: ใช้ **Magento native GraphQL** (area `graphql`) ด้วย
+  `etc/graphql/schema.graphqls` + resolver ที่ implement
+  `Magento\Framework\GraphQl\Query\Resolver\IdentityInterface` (คนละตัวกับ DataObject interface)
+  - ห้ามใช้ REST/webapi และอย่าใช้ admin session กับ /graphql (core ปิด session/CSRF ใน area นี้;
+    auth ทำผ่าน Bearer token จาก `POST /rest/V1/integration/admin/token` เท่านั้น)

@@ -238,7 +238,8 @@ export default defineConfig({
 ### `_build/package.json` (แก้เฉพาะ scripts)
 ```json
 "scripts": {
-  "dev": "vite build --watch --config vite.admin.config.ts && vite build --watch --config vite.frontend.config.ts",
+  "dev:admin": "vite build --watch --config vite.admin.config.ts",
+  "dev:frontend": "vite build --watch --config vite.frontend.config.ts",
   "build": "tsc --noEmit && vite build --config vite.admin.config.ts && vite build --config vite.frontend.config.ts"
 }
 ```

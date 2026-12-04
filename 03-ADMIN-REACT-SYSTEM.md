@@ -133,3 +133,57 @@ PHP `AdminApp` ViewModel จะตรวจสอบ Request ปัจจุบ�
 - `Page/Save.php`: รับ `page_code`, อัปโหลดไฟล์รูปภาพลง `pub/media/bakery/pages/` ด้วย `UploaderFactory`, ผสาน Path รูปเข้ากับ `payload` JSON, บันทึกลง `bakery_page_content`, แสดง Success Message และ Redirect กลับหน้า Edit เดิม
 - `Blog/Save.php`: รับ `post_id` (ถ้ามี), `title`, `url_key`, `category_label`, `excerpt`, `related_skus`, `status`, `payload` (Blocks JSON), อัปโหลดรูปลง `pub/media/bakery/blog/`, บันทึกลง `bakery_blog_post` และ Redirect กลับหน้า Blog List
 - `Blog/Delete.php`: ตรวจสอบ `form_key` และลบ Record ออกจาก `bakery_blog_post`
+
+---
+
+## 6. Patch เฟส 3 (จาก Audit C2/M6/H1)
+
+### 6.1 `app.phtml` แบบ CSP-safe (ใช้แทน inline script ตรง)
+```php
+<?php /** @var \Magento\Framework\View\Helper\SecureHtmlRenderer $secureRenderer */ ?>
+<div class="bakery-admin-wrapper">
+    <?= /* @noEscape */ $secureRenderer->renderTag('script', [],
+        'window.__BAKERY_ADMIN__ = ' . $viewModel->getAppPropsJson() . ';', false) ?>
+    <div id="bakery-admin-root"></div>
+</div>
+```
+- `secureRenderer` ถูก inject เข้าทุก template ผ่าน `Magento/Csp/etc/di.xml` (ไม่ต้อง setup เอง)
+- ปกติ admin เป็น report-only จึงพอรอด แต่เมื่อเปิด restrict (หรือบน Magento ที่ enforce หน้า admin
+  `sales/order/create` อยู่แล้วเป็นต้นแบบ) inline ตรง ๆ จะตายทันที - ใช้ pattern นี้ให้จบตั้งแต่แรก
+- JSON ต้อง escape ให้ปลอดภัยใน script context: ใช้ `json_encode` + ตัด `/` และ `</script>`
+  (วางใน `getAppPropsJson()` ของ ViewModel)
+
+### 6.2 กัน Zustand state หายเมื่อ save ล้ม
+- React: debounce 500ms เขียน snapshot `state.data` ลง
+  `sessionStorage['bakery.admin.' + pageType]` (blog form ต่อ post: `. + postId`),
+  ลบ key เมื่อ server redirect กลับมาพร้อม success message
+- PHP: Save controller ที่ validate fail → `$this->_getSession()->setData('bakery_failed_payload', $rawPayload)`
+  แล้ว redirect back; `AdminApp` ViewModel: ถ้า session มี key นี้ให้ merge เป็น `data` + flag
+  `hasError: true` (แล้ว unset) → React restore ให้เอง
+- Error ทุกทางต้อง `messageManager->addErrorMessage()` + redirect กลับหน้าเดิม (ห้าม render error เปล่า)
+
+### 6.3 Guard ขนาด payload (POST ใหญ่เกิน post_max_size = $_POST ว่างทั้งก้อนเงียบ ๆ)
+```php
+if ($request->isPost() && $request->getPost() === []
+    && (int)$request->getHeader('Content-Length') > 0) {
+    $this->messageManager->addErrorMessage(
+        __('ข้อมูลที่ส่ง过大เกิน limit ของเซิร์ฟเวอร์ - ลดขนาดรูปหรือลบรายการที่ไม่จำเป็น')
+    );
+    return $redirect->setPath('*/*/edit', [...]);
+}
+```
+- `payload` ก้อนเดียวไม่นับเกิน `max_input_vars` (=1000 ต่อ superglobal) - มั่นใจได้
+- ค่า php.ini ที่ต้องตั้งจริง (เขียนต่อในเฟส 5): `post_max_size >= 16M`, `upload_max_filesize >= 8M`
+  (default คือ 8M/2M และ nginx `client_max_body_size` default 1M ต้องยกตาม)
+
+### 6.4 Image lifecycle
+- Preview ก่อน submit: `URL.createObjectURL(file)` + `revokeObjectURL` เมื่อเปลี่ยน/Unmount
+- Save controller: เก็บ path เก่าจาก record เดิม, upload ใหม่สำเร็จแล้ว **ลบไฟล์เก่า**
+  (`$mediaFs->getDirectoryWrite(DirectoryList::MEDIA)->delete($oldRelativePath)` wrapped try/catch)
+- Validate แบบ core: `setAllowedExtensions(['jpg','jpeg','png','webp'])` +
+  `addValidateCallback()` ครอบ `Magento\Framework\Image` (ดู `Catalog/Controller/Adminhtml/Product/Gallery/Upload.php`)
+
+### 6.5 หมายเหตุ CSRF (กันเข้าใจผิดในทีม)
+- `form_key` ถูก validate **อัตโนมัติทุก POST ฝั่ง adminhtml** โดย `CsrfValidator` ที่ผูกใน `FrontController`
+  - ไม่ต้องพึ่ง `_validateFormKey()` เอง (ใส่เพิ่มได้เพื่อ error message ที่ nicer)
+- URL ทุกรายการต้อง generate ฝั่ง PHP ผ่าน `urlBuilder` เท่านั้น (admin secret key) - ตามสเปกเดิมคงไว้
