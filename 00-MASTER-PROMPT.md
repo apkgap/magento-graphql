@@ -158,3 +158,18 @@ magento-root/
 3. **เฟส 3 (`03-ADMIN-REACT-SYSTEM.md`):** สร้างเมนูหลังบ้าน, Admin Controllers, `AdminApp` ViewModel และ React + Zustand Forms ทั้ง 4 หน้า
 4. **เฟส 4 (`04-STOREFRONT-SSR-PAGES.md`):** สร้างหน้าบ้าน SSR ครบทั้ง 7 หน้า (Home, Catalog Wrapper, Product Specs Enhancement, About, Contact, Blog List, Single Blog) พร้อมเชื่อมต่อสินค้าจริง
 5. **เฟส 5 (`05-DEPLOYMENT-AND-CHECKLIST.md`):** รันคำสั่ง Compile, สร้าง Product Attributes เครื่องทำขนม, ตั้งค่า Generate Sitemap และตรวจสอบความเข้ากันได้กับธีมเดิมของ Magento
+
+---
+
+## ข้อบังคับเพิ่มเติมจาก Audit (v4.1) - ดู `06-AUDIT-FIXES.md`
+1. **Vite ต้อง build แยก 2 รอบ** (admin entry เดี่ยว / storefront entry เดี่ยว, format `iife`)
+   เพราะ Magento โหลดด้วย classic `<script>` และ rollup ไม่ออก IIFE จาก multi-input build
+2. **ทุก inline script ใน `.phtml`** (รวม `window.__BAKERY_ADMIN__` และ JSON-LD)
+   ต้อง render ผ่าน `$secureRenderer->renderTag()` เพื่อให้ได้ nonce อัตโนมัติเมื่อ CSP เป็น restrict
+3. **Block ทุกตัวที่อ่าน `bakery_*` ต้อง implement `IdentityInterface`** (ไม่ใช่แค่ Model)
+   และ grid ที่ดึงสินค้าจาก SKU ต้องแนบ identity `catalog_product_{id}` ทุกตัวที่แสดง
+4. **GraphQL policy ของโปรเจกต์:** ใช้ Magento native GraphQL (area `graphql`) เฉพาะ read ฝั่ง storefront
+   ห้ามพึ่ง admin session กับ `/graphql` (ถูก disable ไว้ในตัว core); ถ้าต้องมี API เขียน/อ่านจากภายนอก
+   ให้ทำ custom schema ใน `etc/graphql/` + Bearer admin token เท่านั้น (ไม่ใช้ REST/webapi)
+5. **SEO URL ภาษาไทย:** Custom Router ต้อง `rawurldecode()` + NFC-normalize ก่อนเทียบ url_key
+6. ห้ามใช้ utility ของ Tailwind override element ที่ Magento ควบคุม (layered CSS แพ้ unlayered เสมอ)

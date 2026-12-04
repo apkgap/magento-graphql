@@ -178,3 +178,75 @@ ComponentRegistrar::register(
     </body>
 </page>
 ```
+
+---
+
+## 3. Patch เฟส 1 (จาก Audit C1/M1): แยก Build เป็น 2 Config
+
+`vite.config.ts` เดิมใช้ 2 inputs → ได้ ESM ที่ Magento โหลดไม่ได้ (classic `<script>` + ES output = `Unexpected token 'export'`)
+ให้เปลี่ยนเป็น 2 config entry เดี่ยวต่อรอบ build:
+
+### `_build/vite.admin.config.ts`
+```typescript
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
+import path from 'path';
+
+export default defineConfig({
+  plugins: [react(), tailwindcss()],
+  build: {
+    outDir: path.resolve(__dirname, '..'),
+    emptyOutDir: false,
+    rollupOptions: {
+      input: path.resolve(__dirname, 'src/admin/main.tsx'),
+      output: {
+        format: 'iife',
+        name: 'BakeryAdmin',
+        entryFileNames: 'app/code/Bakery/Storefront/view/adminhtml/web/dist/admin-app.js',
+        assetFileNames: 'app/code/Bakery/Storefront/view/adminhtml/web/dist/admin-app.[ext]',
+      },
+    },
+  },
+});
+```
+
+### `_build/vite.frontend.config.ts`
+```typescript
+import { defineConfig } from 'vite';
+import tailwindcss from '@tailwindcss/vite';
+import path from 'path';
+
+export default defineConfig({
+  plugins: [tailwindcss()],
+  build: {
+    outDir: path.resolve(__dirname, '..'),
+    emptyOutDir: false,
+    rollupOptions: {
+      input: path.resolve(__dirname, 'src/frontend/storefront.ts'),
+      output: {
+        format: 'iife',
+        name: 'BakeryStorefront',
+        entryFileNames: 'app/design/frontend/Bakery/default/web/dist/storefront.js',
+        assetFileNames: 'app/design/frontend/Bakery/default/web/dist/storefront.[ext]',
+      },
+    },
+  },
+});
+```
+
+### `_build/package.json` (แก้เฉพาะ scripts)
+```json
+"scripts": {
+  "dev": "vite build --watch --config vite.admin.config.ts && vite build --watch --config vite.frontend.config.ts",
+  "build": "tsc --noEmit && vite build --config vite.admin.config.ts && vite build --config vite.frontend.config.ts"
+}
+```
+
+**หมายเหตุ:**
+- ชื่อไฟล์ output คง contract เดิม (ไม่ hash, สองโฟลเดอร์แยกกัน) → layout XML ทุกไฟล์ไม่ต้องแก้
+- CSS storefront ยังคง pattern `theme.css + utilities.css` (ไม่โหลด preflight) ตามข้อ 1.5 เดิม
+- ระวัง `chunkFileNames` เดิมใช้ path `chunks/` - เมื่อ format เป็น iife จะไม่มี chunk แยก ตัวนี้ลบได้
+- ถ้าต้องการกันชื่อคลาสชนกับของ Magento (`.container/.hidden/.table/.flex` ชนจริงและ layer แพ้ unlayered)
+  ให้พิจารณา `prefix(bk)` ที่ `@import "tailwindcss/theme.css" layer(theme) prefix(bk);`
+  ทั้ง storefront (ทุก utility ใน `.phtml` ต้องเขียน `bk:` ตาม) - ต้องตัดสินใจก่อนเริ่มเฟส 4
